@@ -17,17 +17,32 @@
 #include <arpa/inet.h>
 #include <unistd.h>
 #include <time.h>
+#include <sys/wait.h>
+#include <signal.h>  
+
 
 #define MAX 256
 #define SERVER_HOST "localhost"
-#define SERVER_IP "172.18.87.93"
+#define SERVER_IP "172.24.64.185"
 #define BUFLEN 256
 #define SERVER_PORT 1234
+#define USERNAME_SIZE 24
+struct user{
+	char username[24];
+	char ip[MAX];
+};
+
+void *client_method(void *arg){
+
+}
 
 int main(void){
     struct sockaddr_in server_addr, client_addr;
-    int mysock, csock, r, len, n;
-    char message[MAX] = "test";
+    int mysock, csock, r, len, user_count, n;
+	struct user *users = malloc(sizeof(struct user));
+    char message[MAX] = "enter username: ";
+	user_count = 0;
+	char ip[INET_ADDRSTRLEN];
     //set up server
     mysock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if(mysock < 0){
@@ -43,6 +58,23 @@ int main(void){
         return 1;
     }
     listen(mysock, 5);
-    csock = accept(mysock, (struct sockaddr *)&client_addr, sizeof(client_addr));
-    send(csock,message,MAX,0);
+    while(1){
+		len = sizeof(client_addr);
+		csock = accept(mysock, (struct sockaddr *)&client_addr, &len);
+		pid_t pid = fork();
+		if(pid == 0){
+			send(csock, message, MAX, 0);
+			n = recvfrom(csock, message, USERNAME_SIZE, 0, NULL, NULL);
+			struct user current_user;	
+			inet_ntop(AF_INET, &client_addr.sin_addr, ip, sizeof(ip));
+			strcpy(current_user.username, message);
+			strcpy(current_user.ip, ip);
+			while(1){
+				n = read(csock, message, MAX);
+				char reply[MAX];	
+				snprintf(reply, sizeof(reply), "%s: %s\n", current_user.username, message);
+				n = write(csock, reply, strlen(reply) + 1 );	
+			}	
+		}
+	}	
 }
