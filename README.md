@@ -6,3 +6,5 @@ In order to implement the chat feature between 2 terminals I recycled a lot of t
 ## Screenshots
 ![Chat Feature functioning](img1.png)
 This shows the chat feature running and sending messages between 2 clients over TCP
+## Signal Implementation 
+I wanted to implement something we didn't use in another lab, so i decided to use the SIGPIPE signal, which we did not get a chance to explore. This signal will terminate the program when it attempts to write to a a pipe that is closed. This hinders our chat program as if any user decides to disconnect, this could take down the server. Therefore we make the choice to ignore the signal, and this allows for our chat program to have users both join and disconnect.
