@@ -2,8 +2,9 @@
 ** Filename: server.c
 ** Description: Server for the chat app
 ** Author: Noah Rethwisch
-** Date: 12/9/2026
-** Note: Compile with the makefile
+** Assignment: Lab 15
+** Section Number: 111
+** Date: 12/9/26
 */
 
 #include <stdio.h>
@@ -21,7 +22,7 @@
 
 #define MAX 256
 #define SERVER_HOST "localhost"
-#define SERVER_IP "172.24.64.185"
+#define SERVER_IP "172.18.87.93"
 #define BUFLEN 256
 #define SERVER_PORT 1234
 #define USERNAME_SIZE 24
@@ -87,7 +88,8 @@ void *client_method(void *user){
 
 int main(void){
     struct sockaddr_in server_addr, client_addr;
-    int mysock, csock, r, len;
+    int mysock, csock, r;
+    unsigned int len;
   	//set up server
    	signal(SIGPIPE, SIG_IGN); 
 	mysock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);

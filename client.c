@@ -2,6 +2,8 @@
 ** Filename: client.c
 ** Description: client for chat app
 ** Author: Noah Rethwisch
+** Assignment : Lab 15
+** Section Number: 111
 ** Date: 12/9/26
 */
 
@@ -18,7 +20,7 @@
 #include <signal.h>
 #define MAX 256
 #define SERVER_HOST "localhost"
-#define SERVER_IP "172.24.64.185"
+#define SERVER_IP "172.18.87.93"
 #define BUFLEN 256
 #define SERVER_PORT 1234
 
