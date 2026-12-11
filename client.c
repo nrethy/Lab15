@@ -47,11 +47,14 @@ int main(void){
 			input[strcspn(input, "\n")] = '\0';	
 			n = write(sock, input, MAX);
 		}
+		shutdown(sock, SHUT_RDWR);
 		exit(0);	
 	}else{
 		while((n = read(sock, ans, MAX - 1)) > 0){
 			ans[n] = '\0';	
-			printf("%s\n", ans);	
+			printf("%s\n", ans);
+			fflush(stdout);	
 		}
+		kill(pid, SIGTERM);
 	}	
 }

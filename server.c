@@ -6,8 +6,6 @@
 ** Note: Compile with the makefile
 */
 
-// use system calls for banning!!!
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,7 +17,7 @@
 #include <time.h>
 #include <sys/wait.h>
 #include <signal.h>  
-
+#include <pthread.h>
 
 #define MAX 256
 #define SERVER_HOST "localhost"
@@ -27,29 +25,77 @@
 #define BUFLEN 256
 #define SERVER_PORT 1234
 #define USERNAME_SIZE 24
+#define MAX_CLIENTS 32
+
 struct user{
 	char username[24];
-	char ip[MAX];
+	int sock;
 };
 
-void *client_method(void *arg){
+struct user *users[MAX_CLIENTS];
 
+void broadcast(const char *text, struct user *sender){
+	for(int i=0; i<MAX_CLIENTS; i++){
+		if(users[i] != NULL && users[i] != sender){
+			write(users[i]->sock, text, strlen(text));	
+		}		
+	}
+}
+
+void *client_method(void *user){
+	struct user *me = (struct user *)user;
+	char message[MAX];
+	char reply[MAX + USERNAME_SIZE + 4];
+	char prompt[MAX] = "enter username: ";
+	int n, i, slot;
+	slot = -1;	
+	send(me->sock, prompt, MAX, 0);
+	n = recv(me->sock, message, MAX, MSG_WAITALL);	
+	if(n<=0){
+		close(me->sock);
+		free(me);
+		return NULL;
+	}	
+	message[MAX - 1] = '\0';
+	strncpy(me->username, message, USERNAME_SIZE - 1);
+	me->username[USERNAME_SIZE - 1] = '\0';
+	for(i = 0; i < MAX_CLIENTS; i++){
+		if(users[i] == NULL){
+			users[i] = me;
+			slot = i;
+			break;	
+		}
+	}
+	if(slot < 0){
+		write(me->sock, "Server Full\n", 12);
+		close(me->sock);
+		free(me);
+		return NULL;
+	}
+	while((n = recv(me->sock, message, MAX, MSG_WAITALL)) > 0){
+		message[MAX - 1] = '\0';
+		snprintf(reply, sizeof(reply), "%s: %s\n", me->username, message);
+		broadcast(reply, me);
+	}
+	users[slot] = NULL;
+	snprintf(reply, sizeof(reply), "*** %s left ***\n", me->username);
+	broadcast(reply, NULL);
+	close(me->sock);
+	free(me);
+	return NULL;
 }
 
 int main(void){
     struct sockaddr_in server_addr, client_addr;
-    int mysock, csock, r, len, user_count, n;
-	struct user *users = malloc(sizeof(struct user));
-    char message[MAX] = "enter username: ";
-	user_count = 0;
-	char ip[INET_ADDRSTRLEN];
-    //set up server
-    mysock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    int mysock, csock, r, len;
+  	//set up server
+   	signal(SIGPIPE, SIG_IGN); 
+	mysock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if(mysock < 0){
         printf("socket call failed\n");
         return 1;
-    }
-    server_addr.sin_family = AF_INET;
+    } 
+	server_addr.sin_family = AF_INET;
     server_addr.sin_addr.s_addr = htonl(INADDR_ANY);
     server_addr.sin_port = htons(SERVER_PORT);
     r = bind(mysock, (struct sockaddr*)&server_addr, sizeof(server_addr));
@@ -61,20 +107,14 @@ int main(void){
     while(1){
 		len = sizeof(client_addr);
 		csock = accept(mysock, (struct sockaddr *)&client_addr, &len);
-		pid_t pid = fork();
-		if(pid == 0){
-			send(csock, message, MAX, 0);
-			n = recvfrom(csock, message, USERNAME_SIZE, 0, NULL, NULL);
-			struct user current_user;	
-			inet_ntop(AF_INET, &client_addr.sin_addr, ip, sizeof(ip));
-			strcpy(current_user.username, message);
-			strcpy(current_user.ip, ip);
-			while(1){
-				n = read(csock, message, MAX);
-				char reply[MAX];	
-				snprintf(reply, sizeof(reply), "%s: %s\n", current_user.username, message);
-				n = write(csock, reply, strlen(reply) + 1 );	
-			}	
+		if(csock < 0){
+			continue;
 		}
+		struct user *new_user = malloc(sizeof(struct user));
+		memset(new_user, 0, sizeof(struct user));
+		new_user->sock = csock;
+		pthread_t tid;
+		pthread_create(&tid, NULL, client_method, new_user);
+		pthread_detach(tid);		
 	}	
 }
